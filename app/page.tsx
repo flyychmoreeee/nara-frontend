@@ -48,7 +48,7 @@ export default function SubmitTaskPage() {
       })
       .catch((err) => {
         if (isMounted) {
-          console.error("Failed to load courses:", err);
+          console.warn("Backend offline atau tidak dapat dijangkau (courses):", err?.message || err);
           if (err instanceof ApiError) {
             setCourseError(err.message);
           } else {
@@ -80,7 +80,7 @@ export default function SubmitTaskPage() {
       })
       .catch((err) => {
         if (isMounted) {
-          console.error("Failed to load tasks:", err);
+          console.warn("Backend offline atau tidak dapat dijangkau (tasks):", err?.message || err);
           if (err instanceof ApiError) {
             setTasksError(err.message);
           } else {
@@ -106,8 +106,8 @@ export default function SubmitTaskPage() {
       }
       const data = await fetchTasks(params);
       setExistingTasks(data);
-    } catch (err) {
-      console.error("Failed to load tasks:", err);
+    } catch (err: unknown) {
+      console.warn("Gagal memuat tasks saat reload:", err instanceof Error ? err.message : err);
       if (err instanceof ApiError) {
         setTasksError(err.message);
       } else {
@@ -149,8 +149,8 @@ export default function SubmitTaskPage() {
     try {
       const data = await fetchCourses();
       setCourses(data);
-    } catch (err) {
-      console.error("Failed to load courses:", err);
+    } catch (err: unknown) {
+      console.warn("Gagal memuat courses saat reload:", err instanceof Error ? err.message : err);
       if (err instanceof ApiError) {
         setCourseError(err.message);
       } else {
@@ -324,8 +324,7 @@ export default function SubmitTaskPage() {
             <AlertBanner
               title="Gagal mengambil data mata kuliah"
               message={courseError}
-              subMessage={`Pastikan backend Laravel Anda berjalan di ${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api"
-                }`}
+              subMessage={`Pastikan backend Laravel Anda berjalan.`}
               onRetry={handleReloadCourses}
             />
           )}

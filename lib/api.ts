@@ -14,14 +14,47 @@ export class ApiError extends Error {
   }
 }
 
+// Helper untuk retry fetch otomatis jika gagal (network error atau 5xx error)
+async function fetchWithRetry(
+  url: string,
+  options: RequestInit = {},
+  retries = 3,
+  delayMs = 800
+): Promise<Response> {
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(url, options);
+
+      // Jika response server error 5xx dan masih ada jatah retry
+      if (res.status >= 500 && attempt < retries) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        delayMs *= 1.5;
+        continue;
+      }
+
+      return res;
+    } catch (error) {
+      // Jika terjadi error koneksi jaringan (misal port backend mati / tidak aktif)
+      if (attempt < retries) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        delayMs *= 1.5;
+        continue;
+      }
+      throw error;
+    }
+  }
+
+  throw new Error("Gagal terhubung ke server backend");
+}
+
 export async function fetchCourses(): Promise<Course[]> {
   try {
-    const res = await fetch(`${BASE_URL}/courses`, {
+    const res = await fetchWithRetry(`${BASE_URL}/courses`, {
       headers: {
         Accept: "application/json",
       },
       cache: "no-store",
-    });
+    }, 3, 1000);
 
     if (!res.ok) {
       const errorData = await res.json().catch(() => ({}));
@@ -38,10 +71,11 @@ export async function fetchCourses(): Promise<Course[]> {
     if (error instanceof ApiError) {
       throw error;
     }
-    throw new ApiError(
-      error instanceof Error ? error.message : "Tidak dapat terhubung ke server backend",
-      500
-    );
+    const message =
+      error instanceof Error && error.message !== "Failed to fetch"
+        ? error.message
+        : "Tidak dapat terhubung ke server backend";
+    throw new ApiError(message, 500);
   }
 }
 
@@ -84,12 +118,12 @@ export async function fetchTasks(params?: FetchTasksParams): Promise<Task[]> {
       url.searchParams.set("status", params.status);
     }
 
-    const res = await fetch(url.toString(), {
+    const res = await fetchWithRetry(url.toString(), {
       headers: {
         Accept: "application/json",
       },
       cache: "no-store",
-    });
+    }, 3, 1000);
 
     if (!res.ok) {
       const errorData = await res.json().catch(() => ({}));
@@ -106,10 +140,11 @@ export async function fetchTasks(params?: FetchTasksParams): Promise<Task[]> {
     if (error instanceof ApiError) {
       throw error;
     }
-    throw new ApiError(
-      error instanceof Error ? error.message : "Tidak dapat mengambil data tugas",
-      500
-    );
+    const message =
+      error instanceof Error && error.message !== "Failed to fetch"
+        ? error.message
+        : "Tidak dapat mengambil data tugas dari server";
+    throw new ApiError(message, 500);
   }
 }
 
