@@ -53,6 +53,8 @@ export const metadata: Metadata = {
 };
 
 import { Toaster } from "@/components/ui/toast";
+import { AppShell } from "@/components/AppShell";
+import { QueryProvider } from "@/components/QueryProvider";
 
 export default function RootLayout({
   children,
@@ -65,7 +67,9 @@ export default function RootLayout({
       className={cn("h-full", "antialiased", plusJakartaSans.variable, "font-sans", geist.variable)}
     >
       <body className="min-h-full flex flex-col bg-[#eef1f6] text-slate-900 selection:bg-amber-200 selection:text-slate-900 font-sans">
-        {children}
+        <QueryProvider>
+          <AppShell>{children}</AppShell>
+        </QueryProvider>
         <Toaster />
       </body>
     </html>

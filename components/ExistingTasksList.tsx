@@ -15,11 +15,16 @@ import {
   CircleCheck,
   Undo2,
 } from "lucide-react";
-import { Task } from "@/types";
+import { PaginationMeta, Task } from "@/types";
 import { toast } from "@/components/ui/toast";
+import { PaginationBar } from "@/components/PaginationBar";
 
 interface ExistingTasksListProps {
   tasks: Task[];
+  pagination: PaginationMeta;
+  statusFilter: "pending" | "completed" | "all";
+  onStatusFilterChange: (status: "pending" | "completed" | "all") => void;
+  onPageChange: (page: number) => void;
   isLoading: boolean;
   error: string | null;
   onRetry: () => void;
@@ -29,6 +34,10 @@ interface ExistingTasksListProps {
 
 export function ExistingTasksList({
   tasks,
+  pagination,
+  statusFilter,
+  onStatusFilterChange,
+  onPageChange,
   isLoading,
   error,
   onRetry,
@@ -37,40 +46,23 @@ export function ExistingTasksList({
 }: ExistingTasksListProps) {
   const [search, setSearch] = useState("");
   const [isExpanded, setIsExpanded] = useState(true);
-  const [activeTab, setActiveTab] = useState<"pending" | "completed" | "all">("pending");
   const [loadingTaskId, setLoadingTaskId] = useState<number | null>(null);
   const [deletingTaskId, setDeletingTaskId] = useState<number | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
-  // Filter tasks by search term and tab
+  // Filter current page tasks by search term
   const filteredTasks = useMemo(() => {
-    let result = tasks;
-
-    // Filter by tab
-    if (activeTab === "pending") {
-      result = result.filter((t) => !t.is_completed);
-    } else if (activeTab === "completed") {
-      result = result.filter((t) => t.is_completed);
-    }
-
-    // Filter by search
-    if (search.trim()) {
-      const query = search.toLowerCase();
-      result = result.filter(
-        (t) =>
-          t.title.toLowerCase().includes(query) ||
-          t.description?.toLowerCase().includes(query) ||
-          t.course?.name?.toLowerCase().includes(query) ||
-          t.course?.code?.toLowerCase().includes(query)
-      );
-    }
-
-    return result;
-  }, [tasks, search, activeTab]);
-
-  const pendingCount = useMemo(() => tasks.filter((t) => !t.is_completed).length, [tasks]);
-  const completedCount = useMemo(() => tasks.filter((t) => t.is_completed).length, [tasks]);
+    if (!search.trim()) return tasks;
+    const query = search.toLowerCase();
+    return tasks.filter(
+      (t) =>
+        t.title.toLowerCase().includes(query) ||
+        t.description?.toLowerCase().includes(query) ||
+        t.course?.name?.toLowerCase().includes(query) ||
+        t.course?.code?.toLowerCase().includes(query)
+    );
+  }, [tasks, search]);
 
   const formatDueDate = (dateStr: string | null) => {
     if (!dateStr) return null;
@@ -175,14 +167,9 @@ export function ExistingTasksList({
             <h3 className="text-sm sm:text-base font-bold text-slate-900">
               Tugas yang Sudah Ada
             </h3>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="text-[10px] font-bold bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded border border-amber-200">
-                {pendingCount} ditugaskan
-              </span>
-              <span className="text-[10px] font-bold bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-200">
-                {completedCount} selesai
-              </span>
-            </div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {pagination.total} tugas ditemukan
+            </p>
           </div>
         </div>
 
@@ -225,11 +212,11 @@ export function ExistingTasksList({
                     }`}
                 >
                   <span className="text-slate-800 whitespace-nowrap">
-                    {activeTab === "pending"
-                      ? `Ditugaskan (${pendingCount})`
-                      : activeTab === "completed"
-                        ? `Selesai (${completedCount})`
-                        : `Semua (${tasks.length})`}
+                    {statusFilter === "pending"
+                      ? "Ditugaskan"
+                      : statusFilter === "completed"
+                        ? "Selesai"
+                        : "Semua"}
                   </span>
                   <ChevronDown
                     className={`w-3.5 h-3.5 text-slate-500 transition-transform duration-150 ${isFilterOpen ? "rotate-180 text-slate-900" : ""}`}
@@ -239,18 +226,18 @@ export function ExistingTasksList({
                 {isFilterOpen && (
                   <>
                     <div className="fixed inset-0 z-20" onClick={() => setIsFilterOpen(false)} />
-                    <div className="absolute top-full right-0 mt-1.5 z-30 bg-white border-2 border-slate-900 rounded-xl shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] overflow-hidden animate-fade-in w-48">
+                    <div className="absolute top-full right-0 mt-1.5 z-30 bg-white border-2 border-slate-900 rounded-xl shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] overflow-hidden animate-fade-in w-44">
                       {[
-                        { key: "pending" as const, label: "Ditugaskan", count: pendingCount, icon: Clock },
-                        { key: "completed" as const, label: "Selesai", count: completedCount, icon: CheckCircle2 },
-                        { key: "all" as const, label: "Semua", count: tasks.length, icon: ClipboardList },
-                      ].map(({ key, label, count, icon: Icon }) => {
-                        const isSelected = activeTab === key;
+                        { key: "pending" as const, label: "Ditugaskan", icon: Clock },
+                        { key: "completed" as const, label: "Selesai", icon: CheckCircle2 },
+                        { key: "all" as const, label: "Semua", icon: ClipboardList },
+                      ].map(({ key, label, icon: Icon }) => {
+                        const isSelected = statusFilter === key;
                         return (
                           <div
                             key={key}
                             onClick={() => {
-                              setActiveTab(key);
+                              onStatusFilterChange(key);
                               setIsFilterOpen(false);
                             }}
                             className={`px-3 py-2.5 flex items-center justify-between cursor-pointer transition-colors ${isSelected
@@ -261,9 +248,6 @@ export function ExistingTasksList({
                             <div className="flex items-center gap-2">
                               <Icon className={`w-3.5 h-3.5 ${isSelected ? "text-slate-900" : "text-slate-400"}`} />
                               <span className="text-xs font-semibold">{label}</span>
-                              <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200">
-                                {count}
-                              </span>
                             </div>
                             {isSelected && (
                               <Check className="w-4 h-4 text-slate-900 stroke-[2.5]" />
@@ -303,9 +287,9 @@ export function ExistingTasksList({
                 <p className="text-xs text-slate-500 font-medium">
                   {search
                     ? "Tidak ada tugas yang cocok dengan pencarian"
-                    : activeTab === "pending"
+                    : statusFilter === "pending"
                       ? "Belum ada tugas yang harus dikerjakan"
-                      : activeTab === "completed"
+                      : statusFilter === "completed"
                         ? "Belum ada tugas yang sudah selesai"
                         : "Belum ada tugas"}
                 </p>
@@ -464,15 +448,13 @@ export function ExistingTasksList({
             )}
           </div>
 
-          {/* Footer */}
-          {!isLoading && !error && tasks.length > 0 && (
-            <div className="px-4 py-3 border-t border-slate-100 bg-slate-50/50">
-              <p className="text-[10px] text-slate-400 text-center font-medium">
-                {filteredTasks.length === tasks.length
-                  ? `Menampilkan semua ${tasks.length} tugas`
-                  : `Menampilkan ${filteredTasks.length} dari ${tasks.length} tugas`}
-              </p>
-            </div>
+          {/* Pagination Footer */}
+          {!isLoading && !error && (
+            <PaginationBar
+              pagination={pagination}
+              onPageChange={onPageChange}
+              isLoading={isLoading}
+            />
           )}
         </div>
       )}
