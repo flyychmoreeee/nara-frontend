@@ -12,7 +12,7 @@ import {
   Task,
 } from "@/types";
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:3000/api";
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "https://nara-api-nine.vercel.app/api";
 
 export const EMPTY_PAGINATION: PaginationMeta = {
   total: 0,
